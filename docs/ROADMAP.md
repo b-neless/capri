@@ -5,16 +5,19 @@ Every phase must leave CAPRI runnable and tested.
 
 ## Next session starts here
 
-1. **Owner actions before the first release** (see RELEASING.md): generate the update-signing key, add the
-   `CAPRI_UPDATE_SIGNING_KEY` secret, commit the public key to `trusted_key.py`, create the `release`
-   environment; optionally add a code-signing certificate. Then tag `v0.1.0`.
-2. **Manual Windows validation** of the 🟡 items in FEATURES.md (tray, hotkeys, overlay over a borderless game,
-   Credential Manager, uninstall), using the CI-built `CAPRI.exe` artifact or the first release.
-3. **Real upgrade test** (Phase 8): install v0.1.0, add data, release v0.1.1, confirm the signed update installs
-   on restart and data survives. Then automate it in CI.
-4. Start **Phase 3 (voice)**: microphone capture + push-to-talk + faster-whisper STT in a worker process, then TTS
+**v0.1.0 is published** (https://github.com/b-neless/capri/releases/tag/v0.1.0) with a signed update feed. The
+update-signing secret is configured; the owner holds the only offline backup of the private key.
+
+1. **Manual Windows validation** of the 🟡 items in FEATURES.md on a real PC (first run from `CAPRI.exe`, tray,
+   hotkeys, overlay over a borderless game, Credential Manager, uninstall). Record results in FEATURES.md.
+2. **Real upgrade test** (Phase 8): with v0.1.0 installed and some data, publish v0.1.1 and confirm the signed
+   update downloads, installs on restart and keeps the data. Then automate an upgrade test in CI.
+3. Start **Phase 3 (voice)**: microphone capture + push-to-talk + faster-whisper STT in a worker process, then TTS
    (Piper/Kokoro), then wake word (openWakeWord custom "Capri" model or fallback). Route transcripts through
    `Assistant.handle(channel="voice")`; voice must never approve HIGH-risk actions.
+
+**Release how-to for this environment:** tag pushes and the Actions secrets API are blocked from the cloud
+workspace, so release by merging to `main` and pushing `git push origin main:release/vX.Y.Z` (see RELEASING.md).
 
 ## Phases
 
@@ -28,7 +31,7 @@ Every phase must leave CAPRI runnable and tested.
 | 5 Gaming counters & overlay | Counters, sessions, overlay widgets, layout editing | 🔶 Counters + overlay ✅; voice control, game profiles, auto-detection remain |
 | 6 Vision | Windows Graphics Capture, OCR, vision models, event detectors, teaching mode | ⬜ |
 | 7 Desktop operation | App discovery/launch, window management, UI Automation, safe multi-step tasks | ⬜ |
-| 8 Automatic updates | Real upgrade test with data preservation, delta staging, rollback | 🔶 Pipeline + verification built |
+| 8 Automatic updates | Real upgrade test with data preservation, delta staging, rollback | 🔶 Signed releases live since v0.1.0; upgrade test pending |
 | 9 Knowledge & productivity | Files, documents, web research, reminders, calendar | ⬜ |
 | 10 Advanced automation | Background jobs, workflows, teaching mode, reviewed scripts, integrations | ⬜ |
 | 11 Extensibility | Plugins, MCP, capability discovery, dev workspace | ⬜ |
