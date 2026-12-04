@@ -1,0 +1,72 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "capri"
+dynamic = ["version"]
+description = "CAPRI — a personal AI desktop assistant for Windows"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+authors = [{ name = "b-neless" }]
+classifiers = [
+  "Private :: Do Not Upload",
+  "Operating System :: Microsoft :: Windows",
+  "Programming Language :: Python :: 3",
+]
+# Runtime dependencies. Exact versions are pinned in requirements/*.lock.txt for builds.
+dependencies = [
+  "PySide6-Essentials>=6.8,<7",
+  "pydantic>=2.7,<3",
+  "requests>=2.32,<3",
+  "psutil>=6.0",
+  "keyring>=25.0",
+  "cryptography>=43",
+  "velopack>=1.2,<2; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-qt>=4.4", "ruff>=0.6", "mypy>=1.10"]
+build = ["pyinstaller>=6.10"]
+
+[project.gui-scripts]
+capri = "capri.main:main"
+
+[tool.hatch.version]
+path = "src/capri/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/capri"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra"
+filterwarnings = ["ignore::DeprecationWarning:keyring.*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "S"]
+ignore = [
+  "S101",   # assert is fine in tests and invariants
+  "S603", "S607",  # subprocess use is reviewed case by case
+  "B008",   # pydantic Field defaults
+  "N802",   # Qt overrides use camelCase
+  "UP038",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "N"]
+"src/capri/core/storage/migrations.py" = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = false

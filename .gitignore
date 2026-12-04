@@ -23,17 +23,17 @@ capri-data/
 *.db
 *.db-wal
 *.db-shm
-models/
+/models/
 *.gguf
 *.safetensors
 *.onnx
-recordings/
+/recordings/
 *.wav
 .env
 *.pfx
 *.pem
 *.key
-settings.json
+/settings.json
 
 # Editors / OS
 .vscode/

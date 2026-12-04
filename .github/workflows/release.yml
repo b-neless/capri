@@ -1,0 +1,135 @@
+name: Release
+
+# Publishing is authorised by pushing a version tag (vX.Y.Z or vX.Y.Z-beta.N) that matches
+# capri.__version__. Add required reviewers to the "release" environment in repository settings
+# to require a manual approval before anything is published.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    environment: release
+    env:
+      QT_QPA_PLATFORM: offscreen
+      CAPRI_UPDATE_SIGNING_KEY: ${{ secrets.CAPRI_UPDATE_SIGNING_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Resolve version and channel
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart("v")
+          $source = (python -c "import sys; sys.path.insert(0,'src'); import capri; print(capri.__version__)").Trim()
+          if ($version -ne $source) { throw "Tag $tag does not match capri.__version__ ($source)" }
+          $beta = $version.Contains("-")
+          $channel = if ($beta) { "win-beta" } else { "win" }
+          "CAPRI_VERSION=$version" | Out-File $env:GITHUB_ENV -Append
+          "CAPRI_CHANNEL=$channel" | Out-File $env:GITHUB_ENV -Append
+          "CAPRI_PRERELEASE=$beta" | Out-File $env:GITHUB_ENV -Append
+
+      - name: Install locked dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          if (-not (Test-Path requirements/windows.lock.txt)) { throw "requirements/windows.lock.txt is required for releases" }
+          python -m pip install --require-hashes -r requirements/windows.lock.txt
+          python -m pip install --no-deps -e .
+
+      - name: Verify update-signing key (refuse unsigned releases)
+        run: python scripts/update_signing.py check
+
+      - name: Tests
+        run: python -m pytest -q
+
+      - name: Build
+        shell: pwsh
+        run: |
+          python packaging/make_version_info.py $env:CAPRI_VERSION
+          pyinstaller packaging/capri.spec --noconfirm --clean
+          $proc = Start-Process dist\CAPRI\CAPRI.exe -ArgumentList "--self-test", "build\self-test.json", "--data-dir", "build\self-test-data" -PassThru
+          if (-not $proc.WaitForExit(180000)) { $proc.Kill(); throw "Self-test timed out" }
+          Get-Content build\self-test.json
+          if ($proc.ExitCode -ne 0) { throw "Packaged self-test failed" }
+
+      - name: Prepare code signing (optional)
+        id: signing
+        shell: pwsh
+        env:
+          CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          if ($env:CERT_PFX_BASE64) {
+            $path = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+            [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:CERT_PFX_BASE64))
+            "params=/fd sha256 /td sha256 /tr http://timestamp.digicert.com /f `"$path`" /p `"$env:CERT_PASSWORD`"" | Out-File $env:GITHUB_OUTPUT -Append
+          } else {
+            Write-Host "::warning::No code-signing certificate configured. Windows SmartScreen will warn on first run."
+          }
+
+      - name: Package with Velopack
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SIGN_PARAMS: ${{ steps.signing.outputs.params }}
+        run: |
+          ./scripts/install_vpk.ps1
+          python scripts/release_notes.py $env:CAPRI_VERSION | Out-File -Encoding utf8 build\notes.md
+          # Fetch the previous release so Velopack can build a delta package (fails harmlessly on first release).
+          $extra = @()
+          if ($env:CAPRI_PRERELEASE -eq "True") { $extra += "--pre" }
+          vpk download github --repoUrl "https://github.com/${{ github.repository }}" --token $env:GH_TOKEN --channel $env:CAPRI_CHANNEL --outputDir Releases @extra
+          $global:LASTEXITCODE = 0
+          $args = @("pack", "--packId", "CAPRI", "--packVersion", $env:CAPRI_VERSION, "--packDir", "dist\CAPRI",
+                    "--mainExe", "CAPRI.exe", "--packTitle", "CAPRI", "--packAuthors", "b-neless",
+                    "--icon", "src\capri\assets\capri.ico", "--splashImage", "src\capri\assets\splash.png",
+                    "--releaseNotes", "build\notes.md", "--channel", $env:CAPRI_CHANNEL, "--outputDir", "Releases")
+          if ($env:SIGN_PARAMS) { $args += @("--signParams", $env:SIGN_PARAMS) }
+          vpk @args
+          if ($LASTEXITCODE -ne 0) { throw "vpk pack failed" }
+
+      - name: Sign update feed and write checksums
+        shell: pwsh
+        run: |
+          python scripts/update_signing.py sign "Releases\releases.$env:CAPRI_CHANNEL.json"
+          Copy-Item "Releases\CAPRI-$env:CAPRI_CHANNEL-Setup.exe" Releases\CAPRI.exe
+          Get-ChildItem Releases -File | Where-Object { $_.Name -ne "SHA256SUMS.txt" } | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
+          } | Out-File -Encoding ascii Releases\SHA256SUMS.txt
+
+      - name: Build provenance attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            Releases/CAPRI.exe
+            Releases/*.nupkg
+
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $beta = $env:CAPRI_PRERELEASE -eq "True"
+          $extra = @()
+          if ($beta) { $extra += "--pre" }
+          # Create a draft with Velopack's assets, add CAPRI.exe, the signature and checksums, then publish.
+          vpk upload github --repoUrl "https://github.com/${{ github.repository }}" --token $env:GH_TOKEN --tag $tag --releaseName "CAPRI $env:CAPRI_VERSION" --outputDir Releases --channel $env:CAPRI_CHANNEL @extra
+          if ($LASTEXITCODE -ne 0) { throw "vpk upload failed" }
+          gh release upload $tag Releases\CAPRI.exe "Releases\releases.$env:CAPRI_CHANNEL.json.sig" Releases\SHA256SUMS.txt --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Uploading CAPRI.exe and the feed signature failed" }
+          $flag = if ($beta) { "--prerelease" } else { "--latest" }
+          gh release edit $tag --draft=false --notes-file build\notes.md $flag
