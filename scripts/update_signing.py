@@ -40,7 +40,7 @@ def _public_b64(key: Ed25519PrivateKey) -> str:
 def generate() -> None:
     key = Ed25519PrivateKey.generate()
     private = base64.b64encode(key.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption())).decode()
-    print("PRIVATE (GitHub secret CAPRI_UPDATE_SIGNING_KEY — keep secret):")
+    print("PRIVATE (GitHub secret CAPRI_UPDATE_SIGNING_KEY - keep secret):")
     print(private)
     print("\nPUBLIC (paste into src/capri/services/updates/trusted_key.py):")
     print(_public_b64(key))
@@ -61,7 +61,7 @@ def sign(feed: Path) -> None:
     signature = base64.b64encode(key.sign(feed.read_bytes())).decode()
     target = feed.with_name(feed.name + ".sig")
     target.write_text(signature, encoding="ascii")
-    print(f"Signed {feed.name} → {target.name}")
+    print(f"Signed {feed.name} -> {target.name}")
 
 
 if __name__ == "__main__":

@@ -16,6 +16,6 @@ Get-Content build\self-test.json
 if ($proc.ExitCode -ne 0) { throw "Self-test failed" }
 & "$PSScriptRoot\install_vpk.ps1"
 vpk pack --packId CAPRI --packVersion $Version --packDir dist\CAPRI --mainExe CAPRI.exe --packTitle CAPRI `
-  --packAuthors b-neless --icon src\capri\assets\capri.ico --splashImage src\capri\assets\splash.png --outputDir Releases
+  --packAuthors b-neless --runtime win-x64 --icon src\capri\assets\capri.ico --splashImage src\capri\assets\splash.png --outputDir Releases
 Copy-Item Releases\CAPRI-win-Setup.exe Releases\CAPRI.exe -Force
 Write-Host "Built Releases\CAPRI.exe ($Version)"
