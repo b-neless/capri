@@ -58,6 +58,9 @@ jobs:
             python -m uv pip compile pyproject.toml --extra dev --extra build --python-version 3.12 `
               --python-platform windows --generate-hashes -o requirements/windows.lock.txt
             Write-Host "::warning::No committed lockfile; generated requirements/windows.lock.txt (see artifact). Commit it to pin builds."
+            Write-Host "-----BEGIN CAPRI LOCKFILE-----"
+            Get-Content requirements/windows.lock.txt | ForEach-Object { Write-Host "LOCK|$_" }
+            Write-Host "-----END CAPRI LOCKFILE-----"
             python -m pip install --require-hashes -r requirements/windows.lock.txt
             python -m pip install --no-deps -e .
           }
