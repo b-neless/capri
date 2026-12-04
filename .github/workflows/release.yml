@@ -1,11 +1,19 @@
 name: Release
 
-# Publishing is authorised by pushing a version tag (vX.Y.Z or vX.Y.Z-beta.N) that matches
-# capri.__version__. Add required reviewers to the "release" environment in repository settings
-# to require a manual approval before anything is published.
+# Publishing is authorised by either
+#   * pushing a version tag (vX.Y.Z or vX.Y.Z-beta.N), or
+#   * pushing a branch named release/vX.Y.Z whose commit is already merged into main — the workflow
+#     then creates the tag itself, only after every build and test step has passed.
+# The version must match capri.__version__. Add required reviewers to the "release" environment in
+# repository settings to require a manual approval before anything is published.
 on:
   push:
     tags: ["v*.*.*"]
+    branches: ["release/v*"]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -21,6 +29,8 @@ jobs:
       CAPRI_UPDATE_SIGNING_KEY: ${{ secrets.CAPRI_UPDATE_SIGNING_KEY }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -31,12 +41,14 @@ jobs:
       - name: Resolve version and channel
         shell: pwsh
         run: |
-          $tag = "${{ github.ref_name }}"
+          $ref = "${{ github.ref_name }}"
+          $tag = if ($ref.StartsWith("release/")) { $ref.Substring(8) } else { $ref }
           $version = $tag.TrimStart("v")
           $source = (python -c "import sys; sys.path.insert(0,'src'); import capri; print(capri.__version__)").Trim()
           if ($version -ne $source) { throw "Tag $tag does not match capri.__version__ ($source)" }
           $beta = $version.Contains("-")
           $channel = if ($beta) { "win-beta" } else { "win" }
+          "CAPRI_TAG=$tag" | Out-File $env:GITHUB_ENV -Append
           "CAPRI_VERSION=$version" | Out-File $env:GITHUB_ENV -Append
           "CAPRI_CHANNEL=$channel" | Out-File $env:GITHUB_ENV -Append
           "CAPRI_PRERELEASE=$beta" | Out-File $env:GITHUB_ENV -Append
@@ -120,12 +132,26 @@ jobs:
             Releases/CAPRI.exe
             Releases/*.nupkg
 
+      - name: Create the release tag (branch-triggered releases)
+        if: startsWith(github.ref, 'refs/heads/release/')
+        shell: pwsh
+        run: |
+          git fetch --quiet origin main
+          git merge-base --is-ancestor $env:GITHUB_SHA origin/main
+          if ($LASTEXITCODE -ne 0) { throw "Only commits already merged into main can be released." }
+          if (git ls-remote --tags origin "refs/tags/$env:CAPRI_TAG") { throw "Tag $env:CAPRI_TAG already exists." }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a $env:CAPRI_TAG -m "CAPRI $env:CAPRI_VERSION" $env:GITHUB_SHA
+          git push origin $env:CAPRI_TAG
+          if ($LASTEXITCODE -ne 0) { throw "Could not push tag $env:CAPRI_TAG" }
+
       - name: Publish GitHub release
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "${{ github.ref_name }}"
+          $tag = $env:CAPRI_TAG
           $beta = $env:CAPRI_PRERELEASE -eq "True"
           $extra = @()
           if ($beta) { $extra += "--pre" }
