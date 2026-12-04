@@ -38,6 +38,7 @@ jobs:
     runs-on: windows-latest
     env:
       QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -96,7 +97,7 @@ jobs:
         run: |
           ./scripts/install_vpk.ps1
           vpk pack --packId CAPRI --packVersion $env:CAPRI_VERSION --packDir dist\CAPRI --mainExe CAPRI.exe `
-            --packTitle CAPRI --packAuthors b-neless --icon src\capri\assets\capri.ico `
+            --packTitle CAPRI --packAuthors b-neless --runtime win-x64 --icon src\capri\assets\capri.ico `
             --splashImage src\capri\assets\splash.png --channel win --outputDir Releases
           Copy-Item Releases\CAPRI-win-Setup.exe Releases\CAPRI.exe
           Get-ChildItem Releases

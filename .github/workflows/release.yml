@@ -26,6 +26,7 @@ jobs:
     environment: release
     env:
       QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: "1"
       CAPRI_UPDATE_SIGNING_KEY: ${{ secrets.CAPRI_UPDATE_SIGNING_KEY }}
     steps:
       - uses: actions/checkout@v4
@@ -106,7 +107,7 @@ jobs:
           vpk download github --repoUrl "https://github.com/${{ github.repository }}" --token $env:GH_TOKEN --channel $env:CAPRI_CHANNEL --outputDir Releases @extra
           $global:LASTEXITCODE = 0
           $packArgs = @("pack", "--packId", "CAPRI", "--packVersion", $env:CAPRI_VERSION, "--packDir", "dist\CAPRI",
-                    "--mainExe", "CAPRI.exe", "--packTitle", "CAPRI", "--packAuthors", "b-neless",
+                    "--mainExe", "CAPRI.exe", "--packTitle", "CAPRI", "--packAuthors", "b-neless", "--runtime", "win-x64",
                     "--icon", "src\capri\assets\capri.ico", "--splashImage", "src\capri\assets\splash.png",
                     "--releaseNotes", "build\notes.md", "--channel", $env:CAPRI_CHANNEL, "--outputDir", "Releases")
           if ($env:SIGN_PARAMS) { $packArgs += @("--signParams", $env:SIGN_PARAMS) }
