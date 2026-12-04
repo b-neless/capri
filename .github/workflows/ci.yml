@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Core tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install core dependencies (no Qt)
+        run: python -m pip install "pydantic>=2.7,<3" "requests>=2.32,<3" "psutil>=6" "cryptography>=43" "pytest>=8" "ruff>=0.6" "mypy>=1.10"
+      - name: Lint (blocking: syntax errors and undefined names)
+        run: ruff check --select E9,F63,F7,F82,F401 src tests
+      - name: Lint (full rule set, report only)
+        run: ruff check src tests --exit-zero
+      - name: Type check
+        run: mypy src/capri/core src/capri/app src/capri/services
+      - name: Tests
+        run: python -m pytest tests/core -q
+
+  windows:
+    name: Windows build, UI tests and packaging
+    runs-on: windows-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Install dependencies (locked when a lockfile exists)
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip uv
+          if (Test-Path requirements/windows.lock.txt) {
+            python -m pip install --require-hashes -r requirements/windows.lock.txt
+            python -m pip install --no-deps -e .
+          } else {
+            python -m uv pip compile pyproject.toml --extra dev --extra build --python-version 3.12 `
+              --python-platform windows --generate-hashes -o requirements/windows.lock.txt
+            Write-Host "::warning::No committed lockfile; generated requirements/windows.lock.txt (see artifact). Commit it to pin builds."
+            python -m pip install --require-hashes -r requirements/windows.lock.txt
+            python -m pip install --no-deps -e .
+          }
+
+      - name: Upload generated lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-lockfile
+          path: requirements/windows.lock.txt
+
+      - name: Tests (core + UI, offscreen)
+        run: python -m pytest -q
+
+      - name: Build CAPRI with PyInstaller
+        shell: pwsh
+        run: |
+          $base = (python -c "import sys; sys.path.insert(0,'src'); import capri; print(capri.__version__)").Trim()
+          $version = "$base-ci.${{ github.run_number }}"
+          "CAPRI_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+          python packaging/make_version_info.py $version
+          pyinstaller packaging/capri.spec --noconfirm --clean
+
+      - name: Self-test the built executable
+        shell: pwsh
+        run: |
+          $proc = Start-Process dist\CAPRI\CAPRI.exe -ArgumentList "--self-test", "build\self-test.json", "--data-dir", "build\self-test-data" -PassThru
+          if (-not $proc.WaitForExit(180000)) { $proc.Kill(); throw "Self-test timed out" }
+          Get-Content build\self-test.json
+          if ($proc.ExitCode -ne 0) { throw "Packaged self-test failed with exit code $($proc.ExitCode)" }
+
+      - name: Package with Velopack
+        shell: pwsh
+        run: |
+          ./scripts/install_vpk.ps1
+          vpk pack --packId CAPRI --packVersion $env:CAPRI_VERSION --packDir dist\CAPRI --mainExe CAPRI.exe `
+            --packTitle CAPRI --packAuthors b-neless --icon src\capri\assets\capri.ico `
+            --splashImage src\capri\assets\splash.png --channel win --outputDir Releases
+          Copy-Item Releases\CAPRI-win-Setup.exe Releases\CAPRI.exe
+          Get-ChildItem Releases
+
+      - name: Install test on a clean runner (experimental)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $setup = Start-Process Releases\CAPRI.exe -ArgumentList "--silent" -PassThru
+          if (-not $setup.WaitForExit(240000)) { $setup.Kill(); throw "Installer did not finish" }
+          Start-Sleep -Seconds 5
+          Get-Process CAPRI -ErrorAction SilentlyContinue | Stop-Process -Force
+          $installed = Join-Path $env:LOCALAPPDATA "CAPRI\current\CAPRI.exe"
+          if (-not (Test-Path $installed)) { throw "CAPRI.exe was not installed to $installed" }
+          $menu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\CAPRI.lnk"
+          Write-Host "Start menu shortcut present: $(Test-Path $menu)"
+          $proc = Start-Process $installed -ArgumentList "--self-test", "$PWD\build\installed-test.json", "--data-dir", "$PWD\build\installed-data" -PassThru
+          if (-not $proc.WaitForExit(180000)) { $proc.Kill(); throw "Installed self-test timed out" }
+          Get-Content build\installed-test.json
+          if ($proc.ExitCode -ne 0) { throw "Installed self-test failed" }
+
+      - name: Upload CAPRI.exe (CI build, not a release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: CAPRI-${{ env.CAPRI_VERSION }}
+          path: |
+            Releases/CAPRI.exe
+            Releases/*.nupkg
+            Releases/releases.win.json
+            build/self-test.json
