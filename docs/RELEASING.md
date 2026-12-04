@@ -17,8 +17,9 @@ Nothing is published from a developer machine, and unfinished builds never reach
    Add `WINDOWS_CERT_PFX_BASE64` (base64 of the .pfx) and `WINDOWS_CERT_PASSWORD` secrets; the workflow passes
    them to `vpk pack --signParams`. Azure Trusted Signing is also supported by Velopack (`--azureTrustedSignFile`)
    if preferred.
-4. **Lockfile.** Download the `windows-lockfile` artifact from a green CI run and commit it as
-   `requirements/windows.lock.txt`. Releases refuse to build without it.
+4. **Lockfile.** `requirements/windows.lock.txt` is committed. When dependencies in `pyproject.toml` change,
+   delete it and push: CI regenerates it (artifact `windows-lockfile`, also printed in the job log) — commit the
+   new file. Releases refuse to build without it.
 
 ## Cutting a release
 

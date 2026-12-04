@@ -5,27 +5,27 @@ Every phase must leave CAPRI runnable and tested.
 
 ## Next session starts here
 
-1. **Check CI on the open PR** (`.github/workflows/ci.yml`). The Windows job runs the Qt UI tests, PyInstaller
-   build, packaged self-test and Velopack packing for the first time. Fix anything it finds; this code was written
-   without Qt available.
-2. **Commit the lockfile** from the `windows-lockfile` CI artifact to `requirements/windows.lock.txt`.
-3. **Owner actions before the first release** (see RELEASING.md): generate the update-signing key, add the
-   secret, commit the public key, create the `release` environment; optionally add a code-signing certificate.
-4. Tag `v0.1.0`, then validate the install/uninstall on a clean Windows PC and record results in FEATURES.md.
-5. Start **Phase 3 (voice)**: microphone capture + push-to-talk + faster-whisper STT running in a worker
-   process, then TTS (Piper/Kokoro), then wake word (openWakeWord custom "Capri" model or fallback). Route
-   transcripts through `Assistant.handle(channel="voice")` and keep voice unable to approve HIGH-risk actions.
+1. **Owner actions before the first release** (see RELEASING.md): generate the update-signing key, add the
+   `CAPRI_UPDATE_SIGNING_KEY` secret, commit the public key to `trusted_key.py`, create the `release`
+   environment; optionally add a code-signing certificate. Then tag `v0.1.0`.
+2. **Manual Windows validation** of the 🟡 items in FEATURES.md (tray, hotkeys, overlay over a borderless game,
+   Credential Manager, uninstall), using the CI-built `CAPRI.exe` artifact or the first release.
+3. **Real upgrade test** (Phase 8): install v0.1.0, add data, release v0.1.1, confirm the signed update installs
+   on restart and data survives. Then automate it in CI.
+4. Start **Phase 3 (voice)**: microphone capture + push-to-talk + faster-whisper STT in a worker process, then TTS
+   (Piper/Kokoro), then wake word (openWakeWord custom "Capri" model or fallback). Route transcripts through
+   `Assistant.handle(channel="voice")`; voice must never approve HIGH-risk actions.
 
 ## Phases
 
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 0 Foundation | Architecture, docs, tests, packaging strategy | ✅ Done |
-| 1 Desktop app | Main window, tray, settings, DB, conversation, branding, first build, CI | 🧪 Built — awaiting first Windows CI run |
+| 1 Desktop app | Main window, tray, settings, DB, conversation, branding, first build, CI | ✅ Done (CI-verified; manual desktop checks pending) |
 | 2 Core intelligence | Providers, routing, tool schemas, permissions, bounded agent | ✅ Done (live-server testing pending) |
 | 3 Voice | Mic, push-to-talk, STT, wake word, TTS, interruption, echo/self-trigger protection | ⬜ Next |
 | 4 Memory | Persistent memory, search, correction, deletion | ✅ Done (vector search later) |
-| 5 Gaming counters & overlay | Counters, sessions, overlay widgets, layout editing | 🔶 Counters ✅, overlay 🧪; game profiles + auto-detection remain |
+| 5 Gaming counters & overlay | Counters, sessions, overlay widgets, layout editing | 🔶 Counters + overlay ✅; voice control, game profiles, auto-detection remain |
 | 6 Vision | Windows Graphics Capture, OCR, vision models, event detectors, teaching mode | ⬜ |
 | 7 Desktop operation | App discovery/launch, window management, UI Automation, safe multi-step tasks | ⬜ |
 | 8 Automatic updates | Real upgrade test with data preservation, delta staging, rollback | 🔶 Pipeline + verification built |
