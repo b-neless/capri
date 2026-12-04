@@ -1,5 +1,11 @@
 # CAPRI
 
+<p>
+  <a href="https://github.com/b-neless/capri/releases/latest/download/CAPRI.exe"><img alt="Download CAPRI.exe for Windows" src="https://img.shields.io/github/v/release/b-neless/capri?label=Download%20CAPRI.exe&logo=windows&style=for-the-badge&color=38E1FF"></a>
+</p>
+
+**[⬇ Download CAPRI.exe](https://github.com/b-neless/capri/releases/latest/download/CAPRI.exe)** — Windows 10/11, 64-bit · one file, no setup wizard, updates itself.
+
 **CAPRI is a personal AI assistant for Windows** — a calm, capable companion that runs on your PC, remembers
 what you tell it, keeps exact counters and timers, shows them over your games, and (with an AI model connected)
 understands ordinary requests and carries them out with tools you control.
@@ -9,8 +15,11 @@ understands ordinary requests and carries them out with tools you control.
 
 ## Install
 
-1. Download **CAPRI.exe** from the latest [GitHub Release](https://github.com/b-neless/capri/releases/latest).
+1. Download **[CAPRI.exe](https://github.com/b-neless/capri/releases/latest/download/CAPRI.exe)**
+   (always the latest stable version; release notes and checksums are on the
+   [releases page](https://github.com/b-neless/capri/releases/latest)).
 2. Double-click it. CAPRI installs itself for your user account (no admin rights, no setup wizard) and opens.
+   Until CAPRI is code-signed, Windows SmartScreen may warn on first run: choose *More info → Run anyway*.
 3. Next time, open CAPRI from the Start menu or desktop shortcut. CAPRI updates itself automatically.
 
 Uninstall from *Settings → Apps → Installed apps → CAPRI*. Your data (in `%APPDATA%\CAPRI`) is kept unless you
