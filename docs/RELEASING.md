@@ -5,7 +5,8 @@ Nothing is published from a developer machine, and unfinished builds never reach
 
 ## One-time setup (repository owner)
 
-1. **Update-signing key (required).** Run `python scripts/update_signing.py generate` on a trusted machine.
+1. **Update-signing key (required — configured 2026-12-04).** Run `python scripts/update_signing.py generate` on a
+   trusted machine (only needed again to rotate the key).
    - Add the *private* key as the repository secret **`CAPRI_UPDATE_SIGNING_KEY`**
      (Settings → Secrets and variables → Actions).
    - Paste the *public* key into `src/capri/services/updates/trusted_key.py` and commit it.
