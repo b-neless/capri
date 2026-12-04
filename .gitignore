@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Build output (never commit)
+build/
+dist/
+Releases/
+*.nupkg
+*.spec.bak
+
+# Local CAPRI data, models, recordings and secrets (never commit)
+scratch*/
+capri-data/
+*.db
+*.db-wal
+*.db-shm
+models/
+*.gguf
+*.safetensors
+*.onnx
+recordings/
+*.wav
+.env
+*.pfx
+*.pem
+*.key
+settings.json
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
