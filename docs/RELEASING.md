@@ -25,7 +25,10 @@ Nothing is published from a developer machine, and unfinished builds never reach
 
 1. Update `__version__` in `src/capri/__init__.py` and add a `## [X.Y.Z]` section to `CHANGELOG.md`.
 2. Merge to `main` with CI green.
-3. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`. Use `vX.Y.Z-beta.N` for the beta channel.
+3. Either tag and push (`git tag vX.Y.Z && git push origin vX.Y.Z`), or push a branch named `release/vX.Y.Z`
+   pointing at a commit that is already on `main` (`git push origin main:release/vX.Y.Z`). In the branch form the
+   workflow refuses commits not merged into `main` and creates the tag itself only after all checks pass. Use
+   `vX.Y.Z-beta.N` for the beta channel.
 4. The workflow: verifies the tag matches the code, verifies the signing key matches the embedded public key,
    installs locked dependencies, runs all tests, builds with PyInstaller, runs the packaged self-test, fetches the
    previous release for deltas, packs with Velopack, signs the feed, writes `SHA256SUMS.txt`, attests build
