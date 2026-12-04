@@ -1,4 +1,4 @@
-"""Extract the CHANGELOG.md section for a version: python scripts/release_notes.py 0.2.0 > notes.md"""
+"""Extract the CHANGELOG.md section for a version: python scripts/release_notes.py 0.2.0 [out.md]"""
 
 from __future__ import annotations
 
@@ -19,4 +19,10 @@ def notes_for(version: str) -> str:
 
 
 if __name__ == "__main__":
-    print(notes_for(sys.argv[1].lstrip("v")))
+    text = notes_for(sys.argv[1].lstrip("v"))
+    if len(sys.argv) > 2:
+        target = Path(sys.argv[2])
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.buffer.write((text + "\n").encode("utf-8"))

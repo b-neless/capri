@@ -87,24 +87,27 @@ jobs:
           SIGN_PARAMS: ${{ steps.signing.outputs.params }}
         run: |
           ./scripts/install_vpk.ps1
-          python scripts/release_notes.py $env:CAPRI_VERSION | Out-File -Encoding utf8 build\notes.md
+          python scripts/release_notes.py $env:CAPRI_VERSION build\notes.md
           # Fetch the previous release so Velopack can build a delta package (fails harmlessly on first release).
           $extra = @()
           if ($env:CAPRI_PRERELEASE -eq "True") { $extra += "--pre" }
           vpk download github --repoUrl "https://github.com/${{ github.repository }}" --token $env:GH_TOKEN --channel $env:CAPRI_CHANNEL --outputDir Releases @extra
           $global:LASTEXITCODE = 0
-          $args = @("pack", "--packId", "CAPRI", "--packVersion", $env:CAPRI_VERSION, "--packDir", "dist\CAPRI",
+          $packArgs = @("pack", "--packId", "CAPRI", "--packVersion", $env:CAPRI_VERSION, "--packDir", "dist\CAPRI",
                     "--mainExe", "CAPRI.exe", "--packTitle", "CAPRI", "--packAuthors", "b-neless",
                     "--icon", "src\capri\assets\capri.ico", "--splashImage", "src\capri\assets\splash.png",
                     "--releaseNotes", "build\notes.md", "--channel", $env:CAPRI_CHANNEL, "--outputDir", "Releases")
-          if ($env:SIGN_PARAMS) { $args += @("--signParams", $env:SIGN_PARAMS) }
-          vpk @args
+          if ($env:SIGN_PARAMS) { $packArgs += @("--signParams", $env:SIGN_PARAMS) }
+          vpk @packArgs
           if ($LASTEXITCODE -ne 0) { throw "vpk pack failed" }
 
       - name: Sign update feed and write checksums
         shell: pwsh
         run: |
           python scripts/update_signing.py sign "Releases\releases.$env:CAPRI_CHANNEL.json"
+          if ($LASTEXITCODE -ne 0) { throw "Signing the update feed failed" }
+          python scripts/verify_release.py Releases $env:CAPRI_CHANNEL $env:CAPRI_VERSION
+          if ($LASTEXITCODE -ne 0) { throw "Installed copies would reject this release" }
           Copy-Item "Releases\CAPRI-$env:CAPRI_CHANNEL-Setup.exe" Releases\CAPRI.exe
           Get-ChildItem Releases -File | Where-Object { $_.Name -ne "SHA256SUMS.txt" } | ForEach-Object {
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"

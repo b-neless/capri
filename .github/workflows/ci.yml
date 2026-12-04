@@ -100,6 +100,8 @@ jobs:
             --splashImage src\capri\assets\splash.png --channel win --outputDir Releases
           Copy-Item Releases\CAPRI-win-Setup.exe Releases\CAPRI.exe
           Get-ChildItem Releases
+          python scripts/verify_release.py Releases win $env:CAPRI_VERSION --unsigned
+          if ($LASTEXITCODE -ne 0) { throw "The generated update feed would be rejected by CAPRI's updater" }
 
       - name: Install test on a clean runner (experimental)
         continue-on-error: true
