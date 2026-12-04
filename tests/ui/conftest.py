@@ -23,6 +23,4 @@ def capri_app(make_container, update_service, tmp_path, qtbot):
     app.start(listen=False)
     qtbot.addWidget(app.window)
     yield app
-    app.window.prepare_for_exit()
-    app.overlay.close()
-    app.bus.close()
+    app.shutdown()

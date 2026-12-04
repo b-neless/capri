@@ -91,6 +91,8 @@ class CommandCentrePage(QWidget):
 
     def refresh(self) -> None:
         c = self._c
+        if c.closed:
+            return
         self._labels["intelligence"].setText(c.models.describe())
         self._labels["autonomy"].setText(c.settings.general.autonomy_mode.label)
         counters = c.counters.list_counters()

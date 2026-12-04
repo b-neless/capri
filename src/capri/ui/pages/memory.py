@@ -82,6 +82,8 @@ class MemoryPage(QWidget):
         self.refresh()
 
     def refresh(self) -> None:
+        if self._c.closed:
+            return
         query = self.search.text().strip()
         category = self.category.currentData()
         if query:

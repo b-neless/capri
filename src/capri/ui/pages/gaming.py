@@ -107,6 +107,8 @@ class GamingPage(QWidget):
 
     def refresh(self) -> None:
         self._refresh_pending = False
+        if self._c.closed:
+            return
         counters = self._c.counters.list_counters()
         layout = self._c.overlay.layout
         self.table.setRowCount(len(counters))

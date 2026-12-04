@@ -81,7 +81,7 @@ class SystemPage(QWidget):
         super().hideEvent(event)
 
     def refresh(self) -> None:
-        if self._loading:
+        if self._loading or self._c.closed:
             return
         self._loading = True
         from capri.services.system_info import snapshot
@@ -91,6 +91,8 @@ class SystemPage(QWidget):
 
     def _show(self, s: dict[str, Any]) -> None:
         self._loading = False
+        if self._c.closed:
+            return
         self._values["cpu"].setText(f"{s['cpu_percent']:.0f}%")
         self._values["cpu_detail"].setText(f"{s['cpu_count']} logical processors")
         self._values["ram"].setText(f"{s['memory_percent']:.0f}%")

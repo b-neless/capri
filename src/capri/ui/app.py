@@ -82,7 +82,7 @@ class CapriApp:
         self.bus.event.connect(self._on_event)
         self.window.settings.theme_changed.connect(lambda name: apply_theme(self.app, name))
         self.window.settings.overlay_enabled_changed.connect(self.overlay.set_enabled)
-        self.app.aboutToQuit.connect(self._shutdown)
+        self.app.aboutToQuit.connect(self.shutdown)
 
         self._timers = QTimer()
         self._timers.setInterval(1000)
@@ -131,6 +131,8 @@ class CapriApp:
 
     # -- events ---------------------------------------------------------------------------
     def _on_event(self, topic: str, payload: Any) -> None:
+        if self._shutting_down:
+            return
         if topic == "counter.goal_reached":
             self.tray.notify("Goal reached", f"{payload.name} reached {payload.goal:g}!")
         elif topic == "timer.fired":
@@ -139,6 +141,8 @@ class CapriApp:
             self.tray.notify("CAPRI needs your approval", strip_markup(payload.summary))
 
     def _tick_timers(self) -> None:
+        if self.c.closed:
+            return
         try:
             self.c.timers.tick()
         except Exception:
@@ -176,13 +180,15 @@ class CapriApp:
         self.window.prepare_for_exit()
         self.app.quit()
 
-    def _shutdown(self) -> None:
+    def shutdown(self) -> None:
+        """Stop everything and close the data store. Safe to call more than once."""
         if self._shutting_down:
             return
         self._shutting_down = True
         self._timers.stop()
         self._update_timer.stop()
         self.window.prepare_for_exit()
+        self.window.close()
         self.overlay.close()
         self.tray.hide()
         if self.updates.status.state is UpdateState.READY and not self.c.safe_mode:
@@ -244,8 +250,7 @@ def run_self_test(container: Any, guard: StartupGuard, update_service: Any, repo
         check("version", bool(container.version))
         check("velopack_present", _module_available("velopack"))
         check("keyring_present", _module_available("keyring"))
-        capri.window.prepare_for_exit()
-        capri._shutdown()
+        capri.shutdown()
     except Exception as exc:  # pragma: no cover - reported in the JSON
         log.exception("Self-test crashed")
         check("no_crash", False, repr(exc))

@@ -264,6 +264,9 @@ class OverlayManager:
         return list(self._windows.values())
 
     def sync(self) -> None:
+        if self._container.closed:
+            self.close()
+            return
         layout = self._container.overlay.layout
         screens = len(QGuiApplication.screens()) or 1
         wanted: set[int] = set()
@@ -292,6 +295,8 @@ class OverlayManager:
             self._ticker.stop()
 
     def _on_event(self, topic: str, _payload: Any) -> None:
+        if self._container.closed:
+            return
         if topic == "overlay.changed":
             self.sync()
         elif topic.startswith(("counter.", "timer.")):

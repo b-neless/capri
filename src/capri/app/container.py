@@ -52,12 +52,16 @@ class Container:
     assistant: Assistant
     safe_mode: bool = False
     version: str = __version__
+    closed: bool = False
 
     @property
     def settings(self) -> Settings:
         return self.settings_store.current
 
     def shutdown(self) -> None:
+        if self.closed:
+            return
+        self.closed = True
         self.tasks.cancel_all("shutting down")
         self.executor.shutdown()
         self.db.close()
